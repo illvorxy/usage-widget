@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = 0xFF9A9AC2;
 
     private LinearLayout content;
+    private boolean showAllApps;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,22 +88,40 @@ public class MainActivity extends Activity {
         stats.addView(statRow("Apps used", String.valueOf(data.all.size())));
         content.addView(stats);
 
+        content.addView(sectionTitle("Hourly activity"));
+        LinearLayout graphCard = card();
+        graphCard.addView(new HourlyGraphView(this, data));
+        content.addView(graphCard);
+
         // Full app list with proportional bars.
         content.addView(sectionTitle("Most used"));
         LinearLayout apps = card();
         long max = data.all.isEmpty() ? 1 : data.all.get(0).millis;
-        int shown = Math.min(12, data.all.size());
+        int shown = showAllApps ? data.all.size() : Math.min(12, data.all.size());
         for (int i = 0; i < shown; i++) {
             UsageData.Entry e = data.all.get(i);
             apps.addView(appRow(e, i, max, data.totalMillis));
         }
-        if (data.all.size() > shown) {
+        if (data.all.size() > 12) {
             long rest = 0;
-            for (int i = shown; i < data.all.size(); i++) rest += data.all.get(i).millis;
-            TextView more = text("+ " + (data.all.size() - shown) + " more apps · "
-                    + UsageData.fmt(rest), 14, false, MUTED, Gravity.LEFT);
-            more.setPadding(0, dp(10), 0, 0);
-            apps.addView(more);
+            for (int i = 12; i < data.all.size(); i++) rest += data.all.get(i).millis;
+            Button toggle = new Button(this);
+            toggle.setAllCaps(false);
+            toggle.setText(showAllApps
+                    ? "Show less"
+                    : "Show all " + data.all.size() + " apps  (+"
+                            + (data.all.size() - 12) + " more · "
+                            + UsageData.fmt(rest) + ")");
+            toggle.setOnClickListener(v -> {
+                showAllApps = !showAllApps;
+                onResume();
+            });
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = dp(12);
+            toggle.setLayoutParams(blp);
+            apps.addView(toggle);
         }
         content.addView(apps);
 
@@ -159,14 +178,17 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView dot = new TextView(this);
-        dot.setText("●");
-        dot.setTextSize(11);
-        dot.setTextColor(UsageData.RANK_COLORS[Math.min(rank, 3)]);
-        row.addView(dot);
+        ImageView icon = new ImageView(this);
+        try {
+            icon.setImageDrawable(getPackageManager().getApplicationIcon(e.pkg));
+        } catch (Exception ignored) {
+        }
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        icon.setLayoutParams(ilp);
+        row.addView(icon);
 
         TextView name = text(e.label, 17, false, Color.WHITE, Gravity.LEFT);
-        name.setPadding(dp(10), 0, 0, 0);
+        name.setPadding(dp(12), 0, 0, 0);
         name.setSingleLine(true);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -183,7 +205,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
         tp.topMargin = dp(7);
-        tp.leftMargin = dp(21);
+        tp.leftMargin = dp(46);
         track.setLayoutParams(tp);
         View fill = new View(this);
         GradientDrawable fd = new GradientDrawable();

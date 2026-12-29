@@ -100,23 +100,39 @@ final class UsageData {
         UsageData data = new UsageData(true, total, new ArrayList<>(top));
         data.all = entries;
         data.fillHourly(ctx, usm, start, now, homePkg);
-        // Yesterday total, same rules, for the delta in the app.
-        long yStart = start - 86_400_000L;
-        List<UsageStats> yStats =
-                usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, yStart, start);
-        if (yStats != null) {
-            Map<String, Long> yByPkg = new HashMap<>();
-            for (UsageStats ys : yStats) {
-                long fg = ys.getTotalTimeInForeground();
-                if (fg < 30_000) continue;
-                String pkg = ys.getPackageName();
-                if (pkg.equals(ctx.getPackageName()) || pkg.equals(homePkg)
-                        || pkg.equals("com.android.systemui")) continue;
-                yByPkg.merge(pkg, fg, Long::sum);
-            }
-            for (long v : yByPkg.values()) data.yesterdayMillis += v;
-        }
+        data.yesterdayMillis = yesterdayFromEvents(ctx, usm, start, homePkg);
         return data;
+    }
+
+    /** Yesterday's foreground total from resume/pause events.
+     *  INTERVAL_DAILY buckets overlap into today, so buckets lie here. */
+    private static long yesterdayFromEvents(Context ctx, UsageStatsManager usm,
+                                            long todayStart, String homePkg) {
+        long yStart = todayStart - 86_400_000L;
+        UsageEvents events = usm.queryEvents(yStart, todayStart);
+        if (events == null) return 0;
+        Map<String, Long> resumedAt = new HashMap<>();
+        long total = 0;
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e);
+            String pkg = e.getPackageName();
+            if (pkg == null || pkg.equals(ctx.getPackageName())
+                    || pkg.equals(homePkg) || pkg.equals("com.android.systemui")) continue;
+            if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) {
+                resumedAt.put(pkg, e.getTimeStamp());
+            } else if (e.getEventType() == UsageEvents.Event.ACTIVITY_PAUSED
+                    || e.getEventType() == UsageEvents.Event.ACTIVITY_STOPPED) {
+                Long from = resumedAt.remove(pkg);
+                if (from != null && e.getTimeStamp() > from) {
+                    total += e.getTimeStamp() - Math.max(from, yStart);
+                }
+            }
+        }
+        for (long from : resumedAt.values()) {
+            total += todayStart - Math.max(from, yStart);
+        }
+        return total;
     }
 
     /** Apple-style hourly chart data from foreground/resume-pause events. */
