@@ -130,7 +130,7 @@ final class UsageData {
         long total = 0;
         for (Map.Entry<String, Long> e : byPkg.entrySet()) {
             total += e.getValue();
-            entries.add(new Entry(e.getKey(), label(pm, e.getKey()), e.getValue()));
+            entries.add(new Entry(e.getKey(), label(pm, e.getKey()), e.getValue(), categoryOf(pm, e.getKey())));
         }
         entries.sort((a, b) -> Long.compare(b.millis, a.millis));
         List<Entry> top = entries.size() > 3 ? entries.subList(0, 3) : entries;
@@ -225,6 +225,14 @@ final class UsageData {
             long segmentEnd = Math.min(to, hourEnd);
             hourly[hour][slot] += segmentEnd - cursor;
             cursor = segmentEnd;
+        }
+    }
+
+    private static int categoryOf(PackageManager pm, String pkg) {
+        try {
+            return pm.getApplicationInfo(pkg, 0).category;
+        } catch (Exception ex) {
+            return ApplicationInfo.CATEGORY_UNDEFINED;
         }
     }
 
