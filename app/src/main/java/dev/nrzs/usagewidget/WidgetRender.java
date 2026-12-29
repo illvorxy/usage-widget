@@ -49,7 +49,7 @@ public final class WidgetRender {
             drawEmpty(c, S);
         } else {
             drawHeader(c, S, data);
-            drawChart(c, S, data.hourly, 0.300f, 0.600f);
+            drawChart(c, S, data.hourly, 0.330f, 0.610f);
             drawLegend(c, S, data);
         }
         drawEdge(c, S);
@@ -109,15 +109,15 @@ public final class WidgetRender {
         float tx = S * 0.09f;
         Paint total = paint(LABEL);
         total.setTypeface(MEDIUM);
-        total.setTextSize(S * 0.128f);
+        total.setTextSize(S * 0.150f);
         total.setLetterSpacing(-0.01f);
         c.drawText(UsageData.fmt(data.totalMillis),
-                tx, S * 0.160f, total);
+                tx, S * 0.175f, total);
 
         Paint sub = paint(SECONDARY);
-        sub.setTypeface(REGULAR);
-        sub.setTextSize(S * 0.064f);
-        c.drawText("Screen Time", tx, S * 0.228f, sub);
+        sub.setTypeface(MEDIUM);
+        sub.setTextSize(S * 0.076f);
+        c.drawText("Screen Time", tx, S * 0.252f, sub);
     }
 
     private static void drawChart(Canvas c, int S,
@@ -133,7 +133,8 @@ public final class WidgetRender {
 
         Paint axis = paint(AXIS);
         axis.setTypeface(REGULAR);
-        axis.setTextSize(S * 0.054f);
+        axis.setTypeface(MEDIUM);
+        axis.setTextSize(S * 0.064f);
 
         String[] yLabels = {"60m", "30m", "0"};
         for (int i = 0; i < 3; i++) {
@@ -213,16 +214,16 @@ public final class WidgetRender {
         if (top == null || top.isEmpty()) return;
         float pad = S * 0.09f;
         float right = S * 0.91f;
-        float baseline = S * 0.730f;
-        float step = S * 0.082f;
+        float baseline = S * 0.745f;
+        float step = S * 0.092f;
 
         Paint label = paint(LABEL);
-        label.setTypeface(REGULAR);
-        label.setTextSize(S * 0.070f);
+        label.setTypeface(MEDIUM);
+        label.setTextSize(S * 0.086f);
 
         Paint duration = paint(SECONDARY);
-        duration.setTypeface(REGULAR);
-        duration.setTextSize(S * 0.070f);
+        duration.setTypeface(MEDIUM);
+        duration.setTextSize(S * 0.086f);
         duration.setTextAlign(Paint.Align.RIGHT);
 
         int rows = Math.min(3, top.size());
@@ -259,12 +260,12 @@ public final class WidgetRender {
     private static void drawEmpty(Canvas c, int S) {
         Paint p = paint(EMPTY_TEXT);
         p.setTypeface(REGULAR);
-        p.setTextSize(S * 0.078f);
+        p.setTextSize(S * 0.090f);
         p.setLetterSpacing(-0.005f);
 
         float x = S * 0.09f;
         float baseline = S * 0.160f;
-        float step = S * 0.082f;
+        float step = S * 0.092f;
         c.drawText("Turn on usage", x, baseline, p);
         c.drawText("access in", x, baseline + step, p);
         c.drawText("Settings.", x, baseline + step * 2f, p);
