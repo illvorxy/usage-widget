@@ -9,13 +9,13 @@ import android.content.SharedPreferences;
 import java.util.Calendar;
 
 /** Widget display mode + the entertainment-over-3h warning. */
-final class Settings {
+final class Prefs {
     private static final String PREFS = "usage_widget";
     private static final String KEY_CATEGORIES = "widget_categories";
     private static final String KEY_WARNED_DAY = "entertainment_warned_day";
     static final long ENTERTAINMENT_LIMIT_MS = 3 * 3_600_000L;
 
-    private Settings() {
+    private Prefs() {
     }
 
     static boolean categoriesMode(Context ctx) {

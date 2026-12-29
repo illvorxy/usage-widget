@@ -33,9 +33,9 @@ public class UsageWidgetProvider extends AppWidgetProvider {
     private static RemoteViews build(Context ctx) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget);
         UsageData data = UsageData.load(ctx);
-        Settings.checkEntertainmentWarning(ctx, data);
+        Prefs.checkEntertainmentWarning(ctx, data);
         rv.setImageViewBitmap(R.id.card,
-                WidgetRender.render(data, 880, Settings.categoriesMode(ctx)));
+                WidgetRender.render(data, 880, Prefs.categoriesMode(ctx)));
         Intent open = new Intent(ctx, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

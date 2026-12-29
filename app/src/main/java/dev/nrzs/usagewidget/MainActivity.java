@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(22);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         preview.setLayoutParams(lp);
-        preview.setImageBitmap(WidgetRender.render(data, 880, Settings.categoriesMode(this)));
+        preview.setImageBitmap(WidgetRender.render(data, 880, Prefs.categoriesMode(this)));
         content.addView(preview);
 
         if (!data.granted) {
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
             grant.setText("Grant usage access");
             grant.setAllCaps(false);
             grant.setOnClickListener(v ->
-                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+                    startActivity(new Intent(Prefs.ACTION_USAGE_ACCESS_SETTINGS)));
             content.addView(grant);
             UsageWidgetProvider.refreshAll(this);
             return;
@@ -81,14 +81,14 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         trlp.topMargin = dp(18);
         toggleRow.setLayoutParams(trlp);
-        boolean catMode = Settings.categoriesMode(this);
+        boolean catMode = Prefs.categoriesMode(this);
         Button appsBtn = new Button(this);
         appsBtn.setAllCaps(false);
         appsBtn.setText(catMode ? "Widget: Apps" : "Widget: Apps ✓");
         appsBtn.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         appsBtn.setOnClickListener(v -> {
-            Settings.setCategoriesMode(this, false);
+            Prefs.setCategoriesMode(this, false);
             UsageWidgetProvider.refreshAll(this);
             onResume();
         });
@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
         catsBtn.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         catsBtn.setOnClickListener(v -> {
-            Settings.setCategoriesMode(this, true);
+            Prefs.setCategoriesMode(this, true);
             UsageWidgetProvider.refreshAll(this);
             onResume();
         });
@@ -106,15 +106,15 @@ public class MainActivity extends Activity {
         toggleRow.addView(catsBtn);
         content.addView(toggleRow);
 
-        long ent = Settings.entertainmentMillis(data);
-        if (ent > Settings.ENTERTAINMENT_LIMIT_MS) {
+        long ent = Prefs.entertainmentMillis(data);
+        if (ent > Prefs.ENTERTAINMENT_LIMIT_MS) {
             TextView warn = text("⚠ Entertainment is at " + UsageData.fmt(ent)
                     + " today — over your 3h limit.", 16, true,
                     0xFFFF9F0A, Gravity.CENTER);
             warn.setPadding(dp(8), dp(18), dp(8), 0);
             content.addView(warn);
         }
-        Settings.checkEntertainmentWarning(this, data);
+        Prefs.checkEntertainmentWarning(this, data);
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{
