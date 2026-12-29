@@ -26,7 +26,7 @@ public class UsageWidgetProvider extends AppWidgetProvider {
 
     private static RemoteViews build(Context ctx) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-        rv.setImageViewBitmap(R.id.card, WidgetRender.render(UsageData.load(ctx)));
+        rv.setImageViewBitmap(R.id.card, WidgetRender.render(UsageData.load(ctx), 880));
         Intent open = new Intent(ctx, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(ctx, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

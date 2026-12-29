@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         UsageData data = UsageData.load(this);
-        preview.setImageBitmap(WidgetRender.render(data));
+        preview.setImageBitmap(WidgetRender.render(data, 880));
         total.setText(UsageData.fmt(data.totalMillis));
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < data.top.size(); i++) {

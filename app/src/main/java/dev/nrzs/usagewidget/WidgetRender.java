@@ -2,118 +2,301 @@ package dev.nrzs.usagewidget;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import java.util.List;
+import java.util.Locale;
+
 /**
- * The whole widget is one square bitmap, drawn 1:1 after Apple's Screen
- * Time widget: simple black transparency, avatar + total, hourly stacked
- * bar chart, top-3 legend. Rendering as a bitmap means the launcher can
- * give us any cell shape it wants (Xiaomi stretches 2x2 wider than tall)
- * and the card stays perfectly square, centred, never stretched.
+ * 1:1 Apple Screen Time widget, drawn as one square bitmap (fitCenter in
+ * the host, so it never stretches). Design by Alex Ward's Muse from
+ * Michał's reference screenshot: dark warm-gray card (#3A3A3C -> #2C2C2E,
+ * iOS tertiarySystemBackground/systemGray4), gradient edge highlight
+ * strongest at the top, regular-weight SF-like type, quiet gridlines with
+ * 60m/30m/0 right-side labels, dashed verticals, fixed 60m y-scale.
  */
-final class WidgetRender {
-    private static final int S = 880;
+public final class WidgetRender {
+    private WidgetRender() {}
 
-    static Bitmap render(UsageData data) {
-        Bitmap bmp = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+    private static final int[] RANK = {
+            0xFF0A84FF, 0xFF64D2FF, 0xFFFF9F0A, 0xFF8E8E93
+    };
+    private static final int LABEL = 0xFFFFFFFF;
+    private static final int SECONDARY = 0x99EBEBF5;
+    private static final int EMPTY_TEXT = 0xFFAEAEB2;
+    private static final int AXIS = 0xFF8E8E93;
+    private static final int GRID = 0x40545458;
+
+    private static final Typeface REGULAR =
+            Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final Typeface MEDIUM =
+            Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface LIGHT =
+            Typeface.create("sans-serif-light", Typeface.NORMAL);
+
+    public static Bitmap render(UsageData data, int S) {
+        Bitmap bmp = Bitmap.createBitmap(
+                S, S, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        // Simple black transparency, iOS widget corner radius.
-        p.setColor(0xB3000000);
-        c.drawRoundRect(new RectF(0, 0, S, S), S * 0.205f, S * 0.205f, p);
-
-        float pad = 64f;
-
-        // Avatar circle + total, like Apple.
-        p.setColor(0xFF48484A);
-        c.drawCircle(pad + 44, pad + 44, 44, p);
-        p.setColor(0xFFFFFFFF);
-        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        p.setTextSize(44f);
-        p.setTextAlign(Paint.Align.CENTER);
-        c.drawText("M", pad + 44, pad + 44 + 16, p);
-
-        p.setTextAlign(Paint.Align.LEFT);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(76f);
-        c.drawText(UsageData.fmt(data.totalMillis), pad + 112, pad + 70, p);
-
-        if (!data.granted) {
-            p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            p.setTextSize(40f);
-            p.setColor(0xFFAEAEB2);
-            c.drawText("Tap to grant", pad, S * 0.52f, p);
-            c.drawText("usage access", pad, S * 0.52f + 52, p);
-            return bmp;
+        drawCard(c, S);
+        if (data == null || !data.granted) {
+            drawEmpty(c, S);
+        } else {
+            drawHeader(c, S, data);
+            drawChart(c, S, data.hourly, 0.300f, 0.600f);
+            drawLegend(c, S, data.top);
         }
-
-        // Hourly stacked chart, 00-24, Apple rank colours.
-        float chartLeft = pad;
-        float chartRight = S - pad;
-        float chartTop = S * 0.30f;
-        float chartBottom = S * 0.62f;
-        long maxHour = 1;
-        for (int h = 0; h < 24; h++) {
-            long sum = 0;
-            for (int k = 0; k < 4; k++) sum += data.hourly[h][k];
-            if (sum > maxHour) maxHour = sum;
-        }
-        float slot = (chartRight - chartLeft) / 24f;
-        float barW = slot * 0.62f;
-        for (int h = 0; h < 24; h++) {
-            float x = chartLeft + h * slot + (slot - barW) / 2f;
-            float y = chartBottom;
-            for (int k = 0; k < 4; k++) {
-                long v = data.hourly[h][k];
-                if (v <= 0) continue;
-                float bh = (chartBottom - chartTop) * (v / (float) maxHour);
-                if (bh < 4f) bh = 4f;
-                p.setColor(UsageData.RANK_COLORS[k]);
-                c.drawRoundRect(new RectF(x, y - bh, x + barW, y),
-                        barW / 2f, barW / 2f, p);
-                y -= bh;
-            }
-        }
-        // Baseline + hour labels.
-        p.setColor(0x33FFFFFF);
-        c.drawRect(chartLeft, chartBottom + 2, chartRight, chartBottom + 4, p);
-        p.setColor(0xFF8E8E93);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(30f);
-        String[] labels = {"00", "06", "12", "18"};
-        for (int i = 0; i < labels.length; i++) {
-            float x = chartLeft + (chartRight - chartLeft) * (i * 6) / 24f;
-            c.drawText(labels[i], x, chartBottom + 44, p);
-        }
-
-        // Top-3 legend: colour dot, name, time right-aligned.
-        float rowY = S * 0.76f;
-        for (int i = 0; i < data.top.size(); i++) {
-            UsageData.Entry e = data.top.get(i);
-            p.setColor(UsageData.RANK_COLORS[i]);
-            c.drawCircle(pad + 10, rowY - 14, 10, p);
-            p.setColor(0xFFFFFFFF);
-            p.setTextSize(40f);
-            p.setTextAlign(Paint.Align.LEFT);
-            String name = ellipsize(p, e.label, S - pad * 2 - 220);
-            c.drawText(name, pad + 40, rowY, p);
-            p.setColor(0xFFAEAEB2);
-            p.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(UsageData.fmt(e.millis), S - pad, rowY, p);
-            p.setTextAlign(Paint.Align.LEFT);
-            rowY += 62f;
-        }
+        drawEdge(c, S);
         return bmp;
     }
 
-    private static String ellipsize(Paint p, String s, float maxWidth) {
-        if (p.measureText(s) <= maxWidth) return s;
-        while (s.length() > 1 && p.measureText(s + "…") > maxWidth) {
-            s = s.substring(0, s.length() - 1);
+    private static Paint paint(int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        return p;
+    }
+
+    private static RectF cardRect(int S) {
+        float inset = Math.max(1f, S * 0.0015f);
+        return new RectF(inset, inset, S - inset, S - inset);
+    }
+
+    private static void drawCard(Canvas c, int S) {
+        RectF r = cardRect(S);
+        float radius = S * 0.20f;
+        Paint p = paint(0xF23A3A3C);
+        p.setShader(new LinearGradient(0, 0, S, S,
+                new int[]{0xF23A3A3C, 0xF2323234, 0xF22C2C2E},
+                new float[]{0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, radius, radius, p);
+
+        Path clip = new Path();
+        clip.addRoundRect(r, radius, radius, Path.Direction.CW);
+        c.save();
+        c.clipPath(clip);
+        Paint sheen = paint(0x14FFFFFF);
+        sheen.setShader(new LinearGradient(0, 0, 0, S * 0.22f,
+                0x14FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, S, S * 0.22f, sheen);
+        c.restore();
+    }
+
+    private static void drawEdge(Canvas c, int S) {
+        float w = Math.max(1.5f, S * 0.0028f);
+        RectF r = cardRect(S);
+        r.inset(w / 2f, w / 2f);
+        Paint p = paint(0xFFFFFFFF);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(w);
+        p.setShader(new LinearGradient(0, 0, 0, S,
+                new int[]{0x73FFFFFF, 0x1AFFFFFF,
+                        0x0DFFFFFF, 0x26FFFFFF},
+                new float[]{0f, 0.35f, 0.75f, 1f},
+                Shader.TileMode.CLAMP));
+        float radius = S * 0.20f;
+        c.drawRoundRect(r, radius, radius, p);
+    }
+
+    private static void drawHeader(
+            Canvas c, int S, UsageData data) {
+        float pad = S * 0.09f;
+        float avatarR = S * 0.055f;
+        float cx = pad + avatarR;
+        float cy = S * 0.08f + avatarR;
+
+        Paint avatar = paint(0xFF48484A);
+        avatar.setShader(new LinearGradient(
+                cx - avatarR, cy - avatarR,
+                cx + avatarR, cy + avatarR,
+                0xFF636366, 0xFF2C2C2E,
+                Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, avatarR, avatar);
+
+        c.save();
+        Path circle = new Path();
+        circle.addCircle(cx, cy, avatarR, Path.Direction.CW);
+        c.clipPath(circle);
+        Paint figure = paint(0xB3AEAEB2);
+        c.drawCircle(cx, cy - avatarR * 0.28f,
+                avatarR * 0.34f, figure);
+        c.drawCircle(cx, cy + avatarR * 1.05f,
+                avatarR * 0.72f, figure);
+        c.restore();
+
+        Paint rim = paint(0x40FFFFFF);
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(Math.max(1f, S * 0.0018f));
+        c.drawCircle(cx, cy, avatarR, rim);
+
+        float tx = pad + avatarR * 2f + S * 0.035f;
+        Paint total = paint(LABEL);
+        total.setTypeface(MEDIUM);
+        total.setTextSize(S * 0.082f);
+        total.setLetterSpacing(-0.01f);
+        c.drawText(UsageData.fmt(data.totalMillis),
+                tx, S * 0.145f, total);
+
+        Paint sub = paint(SECONDARY);
+        sub.setTypeface(REGULAR);
+        sub.setTextSize(S * 0.040f);
+        c.drawText("Screen Time", tx, S * 0.198f, sub);
+    }
+
+    private static void drawChart(Canvas c, int S,
+            long[][] hourly, float topFrac, float bottomFrac) {
+        float left = S * 0.09f;
+        float right = S * 0.795f;
+        float top = S * topFrac;
+        float bottom = S * bottomFrac;
+
+        Paint grid = paint(GRID);
+        grid.setStyle(Paint.Style.STROKE);
+        grid.setStrokeWidth(Math.max(1f, S * 0.0016f));
+
+        Paint axis = paint(AXIS);
+        axis.setTypeface(REGULAR);
+        axis.setTextSize(S * 0.034f);
+
+        String[] yLabels = {"60m", "30m", "0"};
+        for (int i = 0; i < 3; i++) {
+            float y = top + (bottom - top) * i / 2f;
+            c.drawLine(left, y, right, y, grid);
+            axis.setTextAlign(Paint.Align.LEFT);
+            c.drawText(yLabels[i], right + S * 0.018f,
+                    y + S * 0.012f, axis);
         }
-        return s + "…";
+
+        Paint dashed = paint(GRID);
+        dashed.setStyle(Paint.Style.STROKE);
+        dashed.setStrokeWidth(Math.max(1f, S * 0.0016f));
+        dashed.setPathEffect(new DashPathEffect(
+                new float[]{S * 0.006f, S * 0.007f}, 0f));
+
+        axis.setTextAlign(Paint.Align.CENTER);
+        for (int h = 0; h <= 24; h += 6) {
+            float x = left + (right - left) * h / 24f;
+            c.drawLine(x, top, x, bottom, dashed);
+            if (h < 24) {
+                c.drawText(String.format(Locale.US, "%02d", h),
+                        x, bottom + S * 0.055f, axis);
+            }
+        }
+
+        if (hourly != null) {
+            drawBars(c, S, hourly, left, right, top, bottom);
+        }
+    }
+
+    private static void drawBars(Canvas c, int S,
+            long[][] hourly, float left, float right,
+            float top, float bottom) {
+        float slot = (right - left) / 24f;
+        float barW = slot * 0.58f;
+        float chartH = bottom - top;
+
+        for (int h = 0; h < 24 && h < hourly.length; h++) {
+            if (hourly[h] == null) continue;
+            float totalMin = 0f;
+            for (int r = 0; r < 4 && r < hourly[h].length; r++) {
+                totalMin += hourly[h][r] / 60000f;
+            }
+            if (totalMin <= 0f) continue;
+
+            float scale = totalMin > 60f ? 60f / totalMin : 1f;
+            float barH = Math.min(totalMin, 60f) / 60f * chartH;
+            float x = left + slot * h + (slot - barW) / 2f;
+
+            Path silhouette = new Path();
+            float corner = barW * 0.35f;
+            silhouette.addRoundRect(
+                    new RectF(x, bottom - barH, x + barW, bottom),
+                    new float[]{corner, corner, corner, corner,
+                            0f, 0f, 0f, 0f},
+                    Path.Direction.CW);
+            c.save();
+            c.clipPath(silhouette);
+
+            float yCursor = bottom;
+            for (int r = 0; r < 4 && r < hourly[h].length; r++) {
+                float mins = hourly[h][r] / 60000f;
+                if (mins <= 0f) continue;
+                float segH = mins * scale / 60f * chartH;
+                c.drawRect(x, yCursor - segH,
+                        x + barW, yCursor, paint(RANK[r]));
+                yCursor -= segH;
+            }
+            c.restore();
+        }
+    }
+
+    private static void drawLegend(
+            Canvas c, int S, List<UsageData.Entry> top) {
+        if (top == null || top.isEmpty()) return;
+        float pad = S * 0.09f;
+        float right = S * 0.91f;
+        float baseline = S * 0.730f;
+        float step = S * 0.080f;
+
+        Paint label = paint(LABEL);
+        label.setTypeface(REGULAR);
+        label.setTextSize(S * 0.043f);
+
+        Paint duration = paint(SECONDARY);
+        duration.setTypeface(REGULAR);
+        duration.setTextSize(S * 0.043f);
+        duration.setTextAlign(Paint.Align.RIGHT);
+
+        int rows = Math.min(3, top.size());
+        for (int i = 0; i < rows; i++) {
+            UsageData.Entry e = top.get(i);
+            float y = baseline + step * i;
+
+            c.drawCircle(pad + S * 0.012f, y - S * 0.014f,
+                    S * 0.011f, paint(RANK[i]));
+
+            String dur = UsageData.fmt(e.millis);
+            float labelX = pad + S * 0.042f;
+            float avail = right - labelX
+                    - duration.measureText(dur) - S * 0.03f;
+            String text = e.label == null ? e.pkg : e.label;
+            c.drawText(ellipsize(text, label, avail),
+                    labelX, y, label);
+            c.drawText(dur, right, y, duration);
+        }
+    }
+
+    private static String ellipsize(
+            String text, Paint p, float avail) {
+        if (text == null) return "";
+        if (p.measureText(text) <= avail) return text;
+        String out = text;
+        while (out.length() > 1
+                && p.measureText(out + "…") > avail) {
+            out = out.substring(0, out.length() - 1);
+        }
+        return out + "…";
+    }
+
+    private static void drawEmpty(Canvas c, int S) {
+        Paint p = paint(EMPTY_TEXT);
+        p.setTypeface(REGULAR);
+        p.setTextSize(S * 0.060f);
+        p.setLetterSpacing(-0.005f);
+
+        float x = S * 0.09f;
+        float baseline = S * 0.160f;
+        float step = S * 0.075f;
+        c.drawText("Turn on usage", x, baseline, p);
+        c.drawText("access in", x, baseline + step, p);
+        c.drawText("Settings.", x, baseline + step * 2f, p);
+
+        drawChart(c, S, null, 0.400f, 0.700f);
     }
 }
