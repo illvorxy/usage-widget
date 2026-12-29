@@ -31,7 +31,7 @@ public final class WidgetRender {
     private static final int SECONDARY = 0x99EBEBF5;
     private static final int EMPTY_TEXT = 0xFFAEAEB2;
     private static final int AXIS = 0xFF8E8E93;
-    private static final int GRID = 0x40545458;
+    private static final int GRID = 0x66545458;
 
     private static final Typeface REGULAR =
             Typeface.create("sans-serif", Typeface.NORMAL);
