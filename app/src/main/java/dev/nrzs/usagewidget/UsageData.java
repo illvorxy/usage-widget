@@ -25,6 +25,9 @@ final class UsageData {
         final String label;
         final long millis;
         final int category;
+        Entry(String pkg, String label, long millis) {
+            this(pkg, label, millis, ApplicationInfo.CATEGORY_UNDEFINED);
+        }
         Entry(String pkg, String label, long millis, int category) {
             this.pkg = pkg; this.label = label;
             this.millis = millis; this.category = category;
