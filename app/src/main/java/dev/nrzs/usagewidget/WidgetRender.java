@@ -138,15 +138,15 @@ public final class WidgetRender {
         float tx = pad + avatarR * 2f + S * 0.035f;
         Paint total = paint(LABEL);
         total.setTypeface(MEDIUM);
-        total.setTextSize(S * 0.082f);
+        total.setTextSize(S * 0.098f);
         total.setLetterSpacing(-0.01f);
         c.drawText(UsageData.fmt(data.totalMillis),
-                tx, S * 0.145f, total);
+                tx, S * 0.152f, total);
 
         Paint sub = paint(SECONDARY);
         sub.setTypeface(REGULAR);
-        sub.setTextSize(S * 0.040f);
-        c.drawText("Screen Time", tx, S * 0.198f, sub);
+        sub.setTextSize(S * 0.047f);
+        c.drawText("Screen Time", tx, S * 0.212f, sub);
     }
 
     private static void drawChart(Canvas c, int S,
@@ -162,7 +162,7 @@ public final class WidgetRender {
 
         Paint axis = paint(AXIS);
         axis.setTypeface(REGULAR);
-        axis.setTextSize(S * 0.034f);
+        axis.setTextSize(S * 0.040f);
 
         String[] yLabels = {"60m", "30m", "0"};
         for (int i = 0; i < 3; i++) {
@@ -198,7 +198,7 @@ public final class WidgetRender {
             long[][] hourly, float left, float right,
             float top, float bottom) {
         float slot = (right - left) / 24f;
-        float barW = slot * 0.58f;
+        float barW = slot * 0.80f;
         float chartH = bottom - top;
 
         for (int h = 0; h < 24 && h < hourly.length; h++) {
@@ -246,11 +246,11 @@ public final class WidgetRender {
 
         Paint label = paint(LABEL);
         label.setTypeface(REGULAR);
-        label.setTextSize(S * 0.043f);
+        label.setTextSize(S * 0.052f);
 
         Paint duration = paint(SECONDARY);
         duration.setTypeface(REGULAR);
-        duration.setTextSize(S * 0.043f);
+        duration.setTextSize(S * 0.052f);
         duration.setTextAlign(Paint.Align.RIGHT);
 
         int rows = Math.min(3, top.size());
@@ -259,7 +259,7 @@ public final class WidgetRender {
             float y = baseline + step * i;
 
             c.drawCircle(pad + S * 0.012f, y - S * 0.014f,
-                    S * 0.011f, paint(RANK[i]));
+                    S * 0.014f, paint(RANK[i]));
 
             String dur = UsageData.fmt(e.millis);
             float labelX = pad + S * 0.042f;
@@ -287,12 +287,12 @@ public final class WidgetRender {
     private static void drawEmpty(Canvas c, int S) {
         Paint p = paint(EMPTY_TEXT);
         p.setTypeface(REGULAR);
-        p.setTextSize(S * 0.060f);
+        p.setTextSize(S * 0.068f);
         p.setLetterSpacing(-0.005f);
 
         float x = S * 0.09f;
         float baseline = S * 0.160f;
-        float step = S * 0.075f;
+        float step = S * 0.082f;
         c.drawText("Turn on usage", x, baseline, p);
         c.drawText("access in", x, baseline + step, p);
         c.drawText("Settings.", x, baseline + step * 2f, p);
