@@ -57,6 +57,17 @@ final class UsageData {
         long start = cal.getTimeInMillis();
         long now = System.currentTimeMillis();
 
+        // Home screen isn't screen time (Apple excludes it too).
+        String homePkg = null;
+        android.content.Intent home = new android.content.Intent(
+                android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo resolved = ctx.getPackageManager()
+                .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        if (resolved != null && resolved.activityInfo != null) {
+            homePkg = resolved.activityInfo.packageName;
+        }
+
         Map<String, Long> byPkg = new HashMap<>();
         List<UsageStats> stats =
                 usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, now);
@@ -66,6 +77,8 @@ final class UsageData {
                 if (fg < 30_000) continue; // ignore <30s noise
                 String pkg = s.getPackageName();
                 if (pkg.equals(ctx.getPackageName())) continue;
+                if (pkg.equals(homePkg)) continue;
+                if (pkg.equals("com.android.systemui")) continue;
                 byPkg.merge(pkg, fg, Long::sum);
             }
         }
