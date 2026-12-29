@@ -24,8 +24,39 @@ final class UsageData {
         final String pkg;
         final String label;
         final long millis;
-        Entry(String pkg, String label, long millis) {
-            this.pkg = pkg; this.label = label; this.millis = millis;
+        final int category;
+        Entry(String pkg, String label, long millis, int category) {
+            this.pkg = pkg; this.label = label;
+            this.millis = millis; this.category = category;
+        }
+    }
+
+    /** Android app category -> Apple Screen Time category name. */
+    static String categoryName(int category) {
+        switch (category) {
+            case ApplicationInfo.CATEGORY_GAME: return "Games";
+            case ApplicationInfo.CATEGORY_AUDIO:
+            case ApplicationInfo.CATEGORY_VIDEO:
+            case ApplicationInfo.CATEGORY_IMAGE: return "Entertainment";
+            case ApplicationInfo.CATEGORY_SOCIAL: return "Social";
+            case ApplicationInfo.CATEGORY_NEWS: return "Reading & Reference";
+            case ApplicationInfo.CATEGORY_MAPS: return "Navigation";
+            case ApplicationInfo.CATEGORY_PRODUCTIVITY: return "Productivity & Finance";
+            case ApplicationInfo.CATEGORY_ACCESSIBILITY: return "Utilities";
+            default: return "Other";
+        }
+    }
+
+    static int categoryColor(String name) {
+        switch (name) {
+            case "Entertainment": return 0xFF64D2FF;
+            case "Social": return 0xFFFF6482;
+            case "Games": return 0xFFFF9F0A;
+            case "Productivity & Finance": return 0xFF30D158;
+            case "Utilities": return 0xFF0A84FF;
+            case "Reading & Reference": return 0xFFBF5AF2;
+            case "Navigation": return 0xFFFFD60A;
+            default: return 0xFF8E8E93;
         }
     }
 
