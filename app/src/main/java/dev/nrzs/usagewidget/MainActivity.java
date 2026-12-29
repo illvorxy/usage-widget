@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -11,95 +12,209 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Single-purpose: grant usage access, preview today's total. Nothing else. */
+import java.util.Locale;
+
+/** Widget preview plus the full breakdown: where the hours actually went. */
 public class MainActivity extends Activity {
 
-    private TextView status;
-    private TextView total;
-    private TextView topApps;
-    private Button grant;
-    private ImageView preview;
+    private static final int BG = 0xFF14142E;
+    private static final int CARD = 0xFF23233F;
+    private static final int MUTED = 0xFF9A9AC2;
+
+    private LinearLayout content;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(dp(28), dp(64), dp(28), dp(28));
-
-        TextView title = text("Screen Time", 30, true, Color.WHITE);
-        TextView sub = text("Apple-style usage widget", 15, false, 0xFF9A9AC2);
-        total = text("0m", 56, true, Color.WHITE);
-        total.setPadding(0, dp(36), 0, 0);
-        TextView today = text("Today", 15, false, 0xFF9A9AC2);
-        topApps = text("", 16, false, 0xFFF2F2FA);
-        topApps.setPadding(0, dp(28), 0, 0);
-        topApps.setLineSpacing(dp(6), 1f);
-        status = text("", 14, false, 0xFF9A9AC2);
-        status.setPadding(0, dp(28), 0, dp(16));
-        status.setGravity(Gravity.CENTER);
-
-        grant = new Button(this);
-        grant.setText("Grant usage access");
-        grant.setAllCaps(false);
-        grant.setOnClickListener(v ->
-                startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-
-        preview = new ImageView(this);
-        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int size = Math.min(getResources().getDisplayMetrics().widthPixels - dp(56), dp(340));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.topMargin = dp(28);
-        preview.setLayoutParams(lp);
-
-        root.addView(title);
-        root.addView(sub);
-        root.addView(preview);
-        root.addView(total);
-        root.addView(today);
-        root.addView(topApps);
-        root.addView(status);
-        root.addView(grant);
-        setContentView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BG);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(22), dp(48), dp(22), dp(40));
+        scroll.addView(content);
+        setContentView(scroll);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         UsageData data = UsageData.load(this);
+        content.removeAllViews();
+
+        content.addView(text("Screen Time", 32, true, Color.WHITE, Gravity.LEFT));
+        content.addView(text("Today's usage, in full", 15, false, MUTED, Gravity.LEFT));
+
+        ImageView preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int size = Math.min(getResources().getDisplayMetrics().widthPixels - dp(44), dp(360));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.topMargin = dp(22);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        preview.setLayoutParams(lp);
         preview.setImageBitmap(WidgetRender.render(data, 880));
-        total.setText(UsageData.fmt(data.totalMillis));
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < data.top.size(); i++) {
-            if (i > 0) sb.append('\n');
-            sb.append(data.top.get(i).label)
-              .append("  ·  ")
-              .append(UsageData.fmt(data.top.get(i).millis));
+        content.addView(preview);
+
+        if (!data.granted) {
+            TextView note = text("Usage access is off, so the widget can't read "
+                    + "today's screen time yet.", 15, false, MUTED, Gravity.CENTER);
+            note.setPadding(0, dp(24), 0, dp(14));
+            content.addView(note);
+            Button grant = new Button(this);
+            grant.setText("Grant usage access");
+            grant.setAllCaps(false);
+            grant.setOnClickListener(v ->
+                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+            content.addView(grant);
+            UsageWidgetProvider.refreshAll(this);
+            return;
         }
-        topApps.setText(sb.toString());
-        if (data.granted) {
-            status.setText("Usage access granted. Add the Screen Time widget "
-                    + "from your launcher's widget picker.");
-            grant.setVisibility(View.GONE);
-        } else {
-            status.setText("Usage access is off, so the widget can't read "
-                    + "today's screen time yet.");
-            grant.setVisibility(View.VISIBLE);
+
+        // Headline stats card.
+        LinearLayout stats = card();
+        long accounted = 0;
+        for (UsageData.Entry e : data.top) accounted += e.millis;
+        long other = Math.max(0, data.totalMillis - accounted);
+        stats.addView(statRow("Total today", UsageData.fmt(data.totalMillis)));
+        stats.addView(statRow("Top 3 apps", UsageData.fmt(accounted)));
+        stats.addView(statRow("Everything else", UsageData.fmt(other)
+                + "  (" + Math.max(0, data.all.size() - 3) + " apps)"));
+        stats.addView(statRow("Yesterday", UsageData.fmt(data.yesterdayMillis)
+                + delta(data)));
+        stats.addView(statRow("Pickups", String.valueOf(data.pickups)));
+        stats.addView(statRow("Apps used", String.valueOf(data.all.size())));
+        content.addView(stats);
+
+        // Full app list with proportional bars.
+        content.addView(sectionTitle("Most used"));
+        LinearLayout apps = card();
+        long max = data.all.isEmpty() ? 1 : data.all.get(0).millis;
+        int shown = Math.min(12, data.all.size());
+        for (int i = 0; i < shown; i++) {
+            UsageData.Entry e = data.all.get(i);
+            apps.addView(appRow(e, i, max, data.totalMillis));
         }
+        if (data.all.size() > shown) {
+            long rest = 0;
+            for (int i = shown; i < data.all.size(); i++) rest += data.all.get(i).millis;
+            TextView more = text("+ " + (data.all.size() - shown) + " more apps · "
+                    + UsageData.fmt(rest), 14, false, MUTED, Gravity.LEFT);
+            more.setPadding(0, dp(10), 0, 0);
+            apps.addView(more);
+        }
+        content.addView(apps);
+
+        TextView hint = text("Add the Screen Time widget from your launcher's "
+                + "widget picker. It refreshes every 30 minutes.",
+                13, false, MUTED, Gravity.CENTER);
+        hint.setPadding(dp(8), dp(22), dp(8), 0);
+        content.addView(hint);
+
         UsageWidgetProvider.refreshAll(this);
     }
 
-    private TextView text(String s, int sp, boolean bold, int color) {
+    private String delta(UsageData data) {
+        if (data.yesterdayMillis <= 0) return "";
+        long diff = data.totalMillis - data.yesterdayMillis;
+        int pct = (int) Math.round(diff * 100.0 / data.yesterdayMillis);
+        return String.format(Locale.US, "  (%s%d%%)", pct >= 0 ? "+" : "", pct);
+    }
+
+    private LinearLayout card() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(CARD);
+        bg.setCornerRadius(dp(22));
+        card.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(18);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private View statRow(String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(7), 0, dp(7));
+        TextView l = text(label, 16, false, MUTED, Gravity.LEFT);
+        l.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(l);
+        row.addView(text(value, 16, true, Color.WHITE, Gravity.RIGHT));
+        return row;
+    }
+
+    private View appRow(UsageData.Entry e, int rank, long max, long total) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(0, dp(8), 0, dp(8));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView dot = new TextView(this);
+        dot.setText("●");
+        dot.setTextSize(11);
+        dot.setTextColor(UsageData.RANK_COLORS[Math.min(rank, 3)]);
+        row.addView(dot);
+
+        TextView name = text(e.label, 17, false, Color.WHITE, Gravity.LEFT);
+        name.setPadding(dp(10), 0, 0, 0);
+        name.setSingleLine(true);
+        name.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(name);
+
+        int pct = total > 0 ? (int) Math.round(e.millis * 100.0 / total) : 0;
+        row.addView(text(UsageData.fmt(e.millis) + " · " + pct + "%",
+                15, false, MUTED, Gravity.RIGHT));
+        wrap.addView(row);
+
+        // Proportional bar under the row.
+        LinearLayout track = new LinearLayout(this);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
+        tp.topMargin = dp(7);
+        tp.leftMargin = dp(21);
+        track.setLayoutParams(tp);
+        View fill = new View(this);
+        GradientDrawable fd = new GradientDrawable();
+        fd.setColor(UsageData.RANK_COLORS[Math.min(rank, 3)]);
+        fd.setCornerRadius(dp(3));
+        fill.setBackground(fd);
+        float frac = max > 0 ? e.millis / (float) max : 0f;
+        fill.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(frac, 0.01f)));
+        View rest = new View(this);
+        rest.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1f - frac, 0.01f)));
+        track.addView(fill);
+        track.addView(rest);
+        wrap.addView(track);
+        return wrap;
+    }
+
+    private TextView sectionTitle(String s) {
+        TextView tv = text(s, 20, true, Color.WHITE, Gravity.LEFT);
+        tv.setPadding(dp(2), dp(26), 0, 0);
+        return tv;
+    }
+
+    private TextView text(String s, int sp, boolean bold, int color, int gravity) {
         TextView tv = new TextView(this);
         tv.setText(s);
         tv.setTextSize(sp);
         tv.setTextColor(color);
         if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
+        tv.setGravity(gravity);
         return tv;
     }
 

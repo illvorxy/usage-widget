@@ -31,6 +31,9 @@ final class UsageData {
     final boolean granted;
     final long totalMillis;
     final List<Entry> top; // up to 3, descending
+    List<Entry> all = new ArrayList<>(); // every app today, descending
+    long yesterdayMillis;
+    int pickups; // screen-interactive events today
     /** Foreground millis per hour, split top1/top2/top3/other. */
     final long[][] hourly = new long[24][4];
 
@@ -95,7 +98,24 @@ final class UsageData {
         entries.sort((a, b) -> Long.compare(b.millis, a.millis));
         List<Entry> top = entries.size() > 3 ? entries.subList(0, 3) : entries;
         UsageData data = new UsageData(true, total, new ArrayList<>(top));
+        data.all = entries;
         data.fillHourly(ctx, usm, start, now, homePkg);
+        // Yesterday total, same rules, for the delta in the app.
+        long yStart = start - 86_400_000L;
+        List<UsageStats> yStats =
+                usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, yStart, start);
+        if (yStats != null) {
+            Map<String, Long> yByPkg = new HashMap<>();
+            for (UsageStats ys : yStats) {
+                long fg = ys.getTotalTimeInForeground();
+                if (fg < 30_000) continue;
+                String pkg = ys.getPackageName();
+                if (pkg.equals(ctx.getPackageName()) || pkg.equals(homePkg)
+                        || pkg.equals("com.android.systemui")) continue;
+                yByPkg.merge(pkg, fg, Long::sum);
+            }
+            for (long v : yByPkg.values()) data.yesterdayMillis += v;
+        }
         return data;
     }
 
@@ -108,6 +128,10 @@ final class UsageData {
         UsageEvents.Event e = new UsageEvents.Event();
         while (events.hasNextEvent()) {
             events.getNextEvent(e);
+            if (e.getEventType() == UsageEvents.Event.SCREEN_INTERACTIVE) {
+                pickups++;
+                continue;
+            }
             String pkg = e.getPackageName();
             if (pkg == null || pkg.equals(ctx.getPackageName())
                     || pkg.equals(homePkg) || pkg.equals("com.android.systemui")) continue;

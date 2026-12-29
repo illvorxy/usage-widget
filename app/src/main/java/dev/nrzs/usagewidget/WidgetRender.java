@@ -50,7 +50,7 @@ public final class WidgetRender {
         } else {
             drawHeader(c, S, data);
             drawChart(c, S, data.hourly, 0.300f, 0.600f);
-            drawLegend(c, S, data.top);
+            drawLegend(c, S, data);
         }
         drawEdge(c, S);
         return bmp;
@@ -138,14 +138,14 @@ public final class WidgetRender {
         float tx = pad + avatarR * 2f + S * 0.035f;
         Paint total = paint(LABEL);
         total.setTypeface(MEDIUM);
-        total.setTextSize(S * 0.098f);
+        total.setTextSize(S * 0.112f);
         total.setLetterSpacing(-0.01f);
         c.drawText(UsageData.fmt(data.totalMillis),
                 tx, S * 0.152f, total);
 
         Paint sub = paint(SECONDARY);
         sub.setTypeface(REGULAR);
-        sub.setTextSize(S * 0.052f);
+        sub.setTextSize(S * 0.058f);
         c.drawText("Screen Time", tx, S * 0.212f, sub);
     }
 
@@ -162,7 +162,7 @@ public final class WidgetRender {
 
         Paint axis = paint(AXIS);
         axis.setTypeface(REGULAR);
-        axis.setTextSize(S * 0.045f);
+        axis.setTextSize(S * 0.050f);
 
         String[] yLabels = {"60m", "30m", "0"};
         for (int i = 0; i < 3; i++) {
@@ -237,20 +237,21 @@ public final class WidgetRender {
     }
 
     private static void drawLegend(
-            Canvas c, int S, List<UsageData.Entry> top) {
+            Canvas c, int S, UsageData data) {
+        List<UsageData.Entry> top = data.top;
         if (top == null || top.isEmpty()) return;
         float pad = S * 0.09f;
         float right = S * 0.91f;
-        float baseline = S * 0.730f;
-        float step = S * 0.080f;
+        float baseline = S * 0.715f;
+        float step = S * 0.074f;
 
         Paint label = paint(LABEL);
         label.setTypeface(REGULAR);
-        label.setTextSize(S * 0.058f);
+        label.setTextSize(S * 0.064f);
 
         Paint duration = paint(SECONDARY);
         duration.setTypeface(REGULAR);
-        duration.setTextSize(S * 0.058f);
+        duration.setTextSize(S * 0.064f);
         duration.setTextAlign(Paint.Align.RIGHT);
 
         int rows = Math.min(3, top.size());
@@ -269,6 +270,18 @@ public final class WidgetRender {
             c.drawText(ellipsize(text, label, avail),
                     labelX, y, label);
             c.drawText(dur, right, y, duration);
+        }
+        // Other row: everything beyond the top 3, so the legend
+        // actually adds up to the total.
+        long accounted = 0;
+        for (UsageData.Entry e : top) accounted += e.millis;
+        long other = data.totalMillis - accounted;
+        if (other >= 60_000) {
+            float y = baseline + step * rows;
+            c.drawCircle(pad + S * 0.012f, y - S * 0.014f,
+                    S * 0.014f, paint(RANK[3]));
+            c.drawText("Other", pad + S * 0.042f, y, label);
+            c.drawText(UsageData.fmt(other), right, y, duration);
         }
     }
 
