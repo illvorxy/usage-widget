@@ -41,6 +41,10 @@ public final class WidgetRender {
             Typeface.create("sans-serif-light", Typeface.NORMAL);
 
     public static Bitmap render(UsageData data, int S) {
+        return render(data, S, false);
+    }
+
+    public static Bitmap render(UsageData data, int S, boolean categoriesMode) {
         Bitmap bmp = Bitmap.createBitmap(
                 S, S, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
@@ -49,8 +53,18 @@ public final class WidgetRender {
             drawEmpty(c, S);
         } else {
             drawHeader(c, S, data);
-            drawChart(c, S, data.hourly, 0.330f, 0.610f);
-            drawLegend(c, S, data);
+            if (categoriesMode) {
+                int[] colors = new int[4];
+                for (int i = 0; i < 4; i++) {
+                    colors[i] = i < data.categories.size()
+                            ? (Integer) data.categories.get(i)[1] : RANK[3];
+                }
+                drawChart(c, S, data.hourlyCat, 0.330f, 0.610f, colors);
+                drawCategoryLegend(c, S, data);
+            } else {
+                drawChart(c, S, data.hourly, 0.330f, 0.610f);
+                drawLegend(c, S, data);
+            }
         }
         drawEdge(c, S);
         return bmp;
@@ -122,6 +136,11 @@ public final class WidgetRender {
 
     private static void drawChart(Canvas c, int S,
             long[][] hourly, float topFrac, float bottomFrac) {
+        drawChart(c, S, hourly, topFrac, bottomFrac, RANK);
+    }
+
+    private static void drawChart(Canvas c, int S,
+            long[][] hourly, float topFrac, float bottomFrac, int[] colors) {
         float left = S * 0.09f;
         float right = S * 0.795f;
         float top = S * topFrac;
@@ -201,7 +220,7 @@ public final class WidgetRender {
                 if (mins <= 0f) continue;
                 float segH = mins * scale / 60f * chartH;
                 c.drawRect(x, yCursor - segH,
-                        x + barW, yCursor, paint(RANK[r]));
+                        x + barW, yCursor, paint(colors[r]));
                 yCursor -= segH;
             }
             c.restore();
@@ -242,6 +261,30 @@ public final class WidgetRender {
             c.drawText(ellipsize(text, label, avail),
                     labelX, y, label);
             c.drawText(dur, right, y, duration);
+        }
+    }
+
+    private static void drawCategoryLegend(Canvas c, int S, UsageData data) {
+        float pad = S * 0.09f;
+        float right = S * 0.91f;
+        Paint label = paint(LABEL);
+        label.setTypeface(MEDIUM);
+        label.setTextSize(S * 0.086f);
+        Paint duration = paint(SECONDARY);
+        duration.setTypeface(MEDIUM);
+        duration.setTextSize(S * 0.086f);
+        duration.setTextAlign(Paint.Align.RIGHT);
+        float baseline = S * 0.745f;
+        float step = S * 0.092f;
+        int rows = Math.min(3, data.categories.size());
+        for (int i = 0; i < rows; i++) {
+            Object[] cat = data.categories.get(i);
+            float y = baseline + step * i;
+            c.drawCircle(pad + S * 0.012f, y - S * 0.014f,
+                    S * 0.014f, paint((Integer) cat[1]));
+            String name = ellipsize((String) cat[0], label, S * 0.52f);
+            c.drawText(name, pad + S * 0.042f, y, label);
+            c.drawText(UsageData.fmt((Long) cat[2]), right, y, duration);
         }
     }
 

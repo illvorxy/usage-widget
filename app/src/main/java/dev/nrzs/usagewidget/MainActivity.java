@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(22);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         preview.setLayoutParams(lp);
-        preview.setImageBitmap(WidgetRender.render(data, 880));
+        preview.setImageBitmap(WidgetRender.render(data, 880, Settings.categoriesMode(this)));
         content.addView(preview);
 
         if (!data.granted) {
@@ -71,6 +71,54 @@ public class MainActivity extends Activity {
             content.addView(grant);
             UsageWidgetProvider.refreshAll(this);
             return;
+        }
+
+        // Widget mode toggle: top apps vs categories.
+        LinearLayout toggleRow = new LinearLayout(this);
+        toggleRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        trlp.topMargin = dp(18);
+        toggleRow.setLayoutParams(trlp);
+        boolean catMode = Settings.categoriesMode(this);
+        Button appsBtn = new Button(this);
+        appsBtn.setAllCaps(false);
+        appsBtn.setText(catMode ? "Widget: Apps" : "Widget: Apps ✓");
+        appsBtn.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        appsBtn.setOnClickListener(v -> {
+            Settings.setCategoriesMode(this, false);
+            UsageWidgetProvider.refreshAll(this);
+            onResume();
+        });
+        Button catsBtn = new Button(this);
+        catsBtn.setAllCaps(false);
+        catsBtn.setText(catMode ? "Widget: Categories ✓" : "Widget: Categories");
+        catsBtn.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        catsBtn.setOnClickListener(v -> {
+            Settings.setCategoriesMode(this, true);
+            UsageWidgetProvider.refreshAll(this);
+            onResume();
+        });
+        toggleRow.addView(appsBtn);
+        toggleRow.addView(catsBtn);
+        content.addView(toggleRow);
+
+        long ent = Settings.entertainmentMillis(data);
+        if (ent > Settings.ENTERTAINMENT_LIMIT_MS) {
+            TextView warn = text("⚠ Entertainment is at " + UsageData.fmt(ent)
+                    + " today — over your 3h limit.", 16, true,
+                    0xFFFF9F0A, Gravity.CENTER);
+            warn.setPadding(dp(8), dp(18), dp(8), 0);
+            content.addView(warn);
+        }
+        Settings.checkEntertainmentWarning(this, data);
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{
+                    android.Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
 
         // Headline stats card.
@@ -144,7 +192,8 @@ public class MainActivity extends Activity {
         content.addView(apps);
 
         TextView hint = text("Add the Screen Time widget from your launcher's "
-                + "widget picker. It refreshes every 30 minutes.",
+                + "widget picker. It refreshes every 15 minutes while you're "
+                + "awake, and stays silent 23:30-06:30.",
                 13, false, MUTED, Gravity.CENTER);
         hint.setPadding(dp(8), dp(22), dp(8), 0);
         content.addView(hint);

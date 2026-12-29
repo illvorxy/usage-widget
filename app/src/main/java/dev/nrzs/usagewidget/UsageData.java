@@ -73,6 +73,8 @@ final class UsageData {
     int pickups; // screen-interactive events today
     /** Foreground millis per hour, split top1/top2/top3/other. */
     final long[][] hourly = new long[24][4];
+    /** Same, stacked by top-3 category instead of top-3 app. */
+    final long[][] hourlyCat = new long[24][4];
 
     private UsageData(boolean granted, long totalMillis, List<Entry> top) {
         this.granted = granted;
@@ -217,6 +219,16 @@ final class UsageData {
         for (int i = 0; i < top.size(); i++) {
             if (top.get(i).pkg.equals(pkg)) { slot = i; break; }
         }
+        int catSlot = 3;
+        String catName = null;
+        for (Entry e : all) {
+            if (e.pkg.equals(pkg)) { catName = categoryName(e.category); break; }
+        }
+        if (catName != null) {
+            for (int i = 0; i < Math.min(3, categories.size()); i++) {
+                if (categories.get(i)[0].equals(catName)) { catSlot = i; break; }
+            }
+        }
         long cursor = Math.max(from, dayStart);
         while (cursor < to) {
             int hour = (int) ((cursor - dayStart) / 3_600_000L);
@@ -224,6 +236,7 @@ final class UsageData {
             long hourEnd = dayStart + (hour + 1) * 3_600_000L;
             long segmentEnd = Math.min(to, hourEnd);
             hourly[hour][slot] += segmentEnd - cursor;
+            hourlyCat[hour][catSlot] += segmentEnd - cursor;
             cursor = segmentEnd;
         }
     }
