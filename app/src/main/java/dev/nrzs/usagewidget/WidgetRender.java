@@ -69,7 +69,7 @@ public final class WidgetRender {
 
     private static void drawCard(Canvas c, int S) {
         RectF r = cardRect(S);
-        float radius = S * 0.20f;
+        float radius = S * 0.13f;
         Paint p = paint(0xF23A3A3C);
         p.setShader(new LinearGradient(0, 0, S, S,
                 new int[]{0xF23A3A3C, 0xF2323234, 0xF22C2C2E},
@@ -100,7 +100,7 @@ public final class WidgetRender {
                         0x0DFFFFFF, 0x26FFFFFF},
                 new float[]{0f, 0.35f, 0.75f, 1f},
                 Shader.TileMode.CLAMP));
-        float radius = S * 0.20f;
+        float radius = S * 0.13f;
         c.drawRoundRect(r, radius, radius, p);
     }
 
@@ -145,7 +145,7 @@ public final class WidgetRender {
 
         Paint sub = paint(SECONDARY);
         sub.setTypeface(REGULAR);
-        sub.setTextSize(S * 0.047f);
+        sub.setTextSize(S * 0.052f);
         c.drawText("Screen Time", tx, S * 0.212f, sub);
     }
 
@@ -162,7 +162,7 @@ public final class WidgetRender {
 
         Paint axis = paint(AXIS);
         axis.setTypeface(REGULAR);
-        axis.setTextSize(S * 0.040f);
+        axis.setTextSize(S * 0.045f);
 
         String[] yLabels = {"60m", "30m", "0"};
         for (int i = 0; i < 3; i++) {
@@ -246,11 +246,11 @@ public final class WidgetRender {
 
         Paint label = paint(LABEL);
         label.setTypeface(REGULAR);
-        label.setTextSize(S * 0.052f);
+        label.setTextSize(S * 0.058f);
 
         Paint duration = paint(SECONDARY);
         duration.setTypeface(REGULAR);
-        duration.setTextSize(S * 0.052f);
+        duration.setTextSize(S * 0.058f);
         duration.setTextAlign(Paint.Align.RIGHT);
 
         int rows = Math.min(3, top.size());
@@ -287,7 +287,7 @@ public final class WidgetRender {
     private static void drawEmpty(Canvas c, int S) {
         Paint p = paint(EMPTY_TEXT);
         p.setTypeface(REGULAR);
-        p.setTextSize(S * 0.068f);
+        p.setTextSize(S * 0.078f);
         p.setLetterSpacing(-0.005f);
 
         float x = S * 0.09f;
