@@ -110,6 +110,7 @@ final class UsageData {
 
     static String fmt(long millis) {
         long mins = millis / 60_000;
+        if (mins == 0 && millis > 0) return "<1m";
         if (mins < 60) return mins + "m";
         long h = mins / 60;
         long m = mins % 60;
