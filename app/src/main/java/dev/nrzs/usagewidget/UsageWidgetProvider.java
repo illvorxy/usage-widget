@@ -36,13 +36,14 @@ public class UsageWidgetProvider extends AppWidgetProvider {
      */
     private static RemoteViews build(Context ctx, UsageData data) {
         Map<SizeF, RemoteViews> views = new HashMap<>();
-        views.put(new SizeF(110, 110), fill(ctx, data, R.layout.widget_square));
-        views.put(new SizeF(190, 110), fill(ctx, data, R.layout.widget_wide));
+        views.put(new SizeF(110, 110), fill(ctx, data, R.layout.widget_square, 440, 440));
+        views.put(new SizeF(190, 110), fill(ctx, data, R.layout.widget_wide, 760, 440));
         return new RemoteViews(views);
     }
 
-    private static RemoteViews fill(Context ctx, UsageData data, int layout) {
+    private static RemoteViews fill(Context ctx, UsageData data, int layout, int bgW, int bgH) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), layout);
+        rv.setImageViewBitmap(R.id.bg, GlassBg.render(bgW, bgH));
         rv.setTextViewText(R.id.total, UsageData.fmt(data.totalMillis));
         rv.setImageViewBitmap(R.id.bar, data.stackedBar(600, 21));
         rv.setViewVisibility(R.id.empty, data.granted ? View.GONE : View.VISIBLE);
