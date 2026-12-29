@@ -11,7 +11,14 @@ import android.widget.RemoteViews;
 public class UsageWidgetProvider extends AppWidgetProvider {
 
     @Override
+    @Override
+    public void onEnabled(Context ctx) {
+        RefreshReceiver.schedule(ctx);
+    }
+
+    @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        RefreshReceiver.schedule(ctx);
         RemoteViews rv = build(ctx);
         for (int id : ids) mgr.updateAppWidget(id, rv);
     }

@@ -93,6 +93,24 @@ public class MainActivity extends Activity {
         graphCard.addView(new HourlyGraphView(this, data));
         content.addView(graphCard);
 
+        if (!data.categories.isEmpty()) {
+            content.addView(sectionTitle("Categories"));
+            LinearLayout cats = card();
+            for (Object[] c : data.categories) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(0, dp(7), 0, dp(7));
+                TextView name = text((String) c[0], 17, true, (Integer) c[1], Gravity.LEFT);
+                name.setLayoutParams(new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                row.addView(name);
+                row.addView(text(UsageData.fmt((Long) c[2]), 16, false,
+                        Color.WHITE, Gravity.RIGHT));
+                cats.addView(row);
+            }
+            content.addView(cats);
+        }
+
         // Full app list with proportional bars.
         content.addView(sectionTitle("Most used"));
         LinearLayout apps = card();

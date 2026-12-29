@@ -6,6 +6,7 @@ import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Process;
 
@@ -32,6 +33,8 @@ final class UsageData {
     final long totalMillis;
     final List<Entry> top; // up to 3, descending
     List<Entry> all = new ArrayList<>(); // every app today, descending
+    /** Apple-style category totals, descending: name, colour, millis. */
+    final List<Object[]> categories = new ArrayList<>();
     long yesterdayMillis;
     int pickups; // screen-interactive events today
     /** Foreground millis per hour, split top1/top2/top3/other. */
@@ -99,6 +102,16 @@ final class UsageData {
         List<Entry> top = entries.size() > 3 ? entries.subList(0, 3) : entries;
         UsageData data = new UsageData(true, total, new ArrayList<>(top));
         data.all = entries;
+        Map<String, Long> byCategory = new HashMap<>();
+        for (Entry e : entries) {
+            byCategory.merge(categoryName(e.category), e.millis, Long::sum);
+        }
+        List<Map.Entry<String, Long>> cats = new ArrayList<>(byCategory.entrySet());
+        cats.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        for (Map.Entry<String, Long> c : cats) {
+            data.categories.add(new Object[]{c.getKey(),
+                    categoryColor(c.getKey()), c.getValue()});
+        }
         data.fillHourly(ctx, usm, start, now, homePkg);
         data.yesterdayMillis = yesterdayFromEvents(ctx, usm, start, homePkg);
         return data;
