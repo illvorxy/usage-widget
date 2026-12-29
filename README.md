@@ -1,14 +1,14 @@
 # Usage — Screen Time widget
 
-Smallest possible Android app with one job: an Apple-style Screen Time
-home-screen widget (today's total, stacked rank-colour bar, top 3 apps).
+Smallest possible Android app with one job: a 1:1 Apple Screen Time
+home-screen widget. Square card, simple black transparency, avatar +
+total, hourly stacked bar chart, top-3 legend in Apple rank colours.
 
 - Pure Java, zero dependencies, no AndroidX, no Compose, no network.
-- Visuals after the HyperOS calendar widget: deep indigo frosted panel,
-  diagonal light band, warm wallpaper bleed, hairline rim. RemoteViews
-  cannot do real backdrop blur, so the light is baked into the drawable.
-- Two responsive layouts (wide + square) because Xiaomi's launcher
-  stretches a 2x2 widget wider than tall.
-- Data: UsageStatsManager, today since midnight. Needs usage-access grant.
+- The widget is one square bitmap (fitCenter), so it stays perfectly
+  square and never stretches, whatever cell shape the launcher gives it
+  (Xiaomi stretches 2x2 wider than tall; the card just centres).
+- Data: UsageStatsManager, today since midnight, hourly from
+  resume/pause events. Needs usage-access grant.
 
-Build: GitHub Actions (`assembleRelease` + `assembleDebug`).
+Build: GitHub Actions, signed release APK (persistent CI signing secret).

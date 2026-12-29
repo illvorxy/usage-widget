@@ -1,15 +1,12 @@
 package dev.nrzs.usagewidget;
 
 import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.os.Process;
 
 import java.util.ArrayList;
@@ -23,14 +20,19 @@ final class UsageData {
     static final int[] RANK_COLORS = {0xFF0A84FF, 0xFF64D2FF, 0xFFFF9F0A, 0xFF8E8EA8};
 
     static final class Entry {
+        final String pkg;
         final String label;
         final long millis;
-        Entry(String label, long millis) { this.label = label; this.millis = millis; }
+        Entry(String pkg, String label, long millis) {
+            this.pkg = pkg; this.label = label; this.millis = millis;
+        }
     }
 
     final boolean granted;
     final long totalMillis;
     final List<Entry> top; // up to 3, descending
+    /** Foreground millis per hour, split top1/top2/top3/other. */
+    final long[][] hourly = new long[24][4];
 
     private UsageData(boolean granted, long totalMillis, List<Entry> top) {
         this.granted = granted;
@@ -88,11 +90,55 @@ final class UsageData {
         long total = 0;
         for (Map.Entry<String, Long> e : byPkg.entrySet()) {
             total += e.getValue();
-            entries.add(new Entry(label(pm, e.getKey()), e.getValue()));
+            entries.add(new Entry(e.getKey(), label(pm, e.getKey()), e.getValue()));
         }
         entries.sort((a, b) -> Long.compare(b.millis, a.millis));
         List<Entry> top = entries.size() > 3 ? entries.subList(0, 3) : entries;
-        return new UsageData(true, total, new ArrayList<>(top));
+        UsageData data = new UsageData(true, total, new ArrayList<>(top));
+        data.fillHourly(ctx, usm, start, now, homePkg);
+        return data;
+    }
+
+    /** Apple-style hourly chart data from foreground/resume-pause events. */
+    private void fillHourly(Context ctx, UsageStatsManager usm,
+                            long start, long now, String homePkg) {
+        UsageEvents events = usm.queryEvents(start, now);
+        if (events == null) return;
+        Map<String, Long> resumedAt = new HashMap<>();
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e);
+            String pkg = e.getPackageName();
+            if (pkg == null || pkg.equals(ctx.getPackageName())
+                    || pkg.equals(homePkg) || pkg.equals("com.android.systemui")) continue;
+            if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) {
+                resumedAt.put(pkg, e.getTimeStamp());
+            } else if (e.getEventType() == UsageEvents.Event.ACTIVITY_PAUSED
+                    || e.getEventType() == UsageEvents.Event.ACTIVITY_STOPPED) {
+                Long from = resumedAt.remove(pkg);
+                if (from != null) addInterval(pkg, from, e.getTimeStamp(), start);
+            }
+        }
+        for (Map.Entry<String, Long> open : resumedAt.entrySet()) {
+            addInterval(open.getKey(), open.getValue(), now, start);
+        }
+    }
+
+    private void addInterval(String pkg, long from, long to, long dayStart) {
+        if (to <= from) return;
+        int slot = 3;
+        for (int i = 0; i < top.size(); i++) {
+            if (top.get(i).pkg.equals(pkg)) { slot = i; break; }
+        }
+        long cursor = Math.max(from, dayStart);
+        while (cursor < to) {
+            int hour = (int) ((cursor - dayStart) / 3_600_000L);
+            if (hour < 0 || hour > 23) break;
+            long hourEnd = dayStart + (hour + 1) * 3_600_000L;
+            long segmentEnd = Math.min(to, hourEnd);
+            hourly[hour][slot] += segmentEnd - cursor;
+            cursor = segmentEnd;
+        }
     }
 
     private static String label(PackageManager pm, String pkg) {
@@ -117,35 +163,4 @@ final class UsageData {
         return m == 0 ? h + "h" : h + "h " + m + "m";
     }
 
-    /** Apple-style stacked bar: rank colours, remainder grey, rounded ends. */
-    Bitmap stackedBar(int widthPx, int heightPx) {
-        Bitmap bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float r = heightPx / 2f;
-        RectF track = new RectF(0, 0, widthPx, heightPx);
-        paint.setColor(0x33FFFFFF);
-        canvas.drawRoundRect(track, r, r, paint);
-        if (totalMillis <= 0) return bmp;
-
-        canvas.save();
-        canvas.clipRect(0, 0, widthPx, heightPx);
-        float x = 0;
-        long accounted = 0;
-        for (int i = 0; i < top.size(); i++) {
-            float w = widthPx * (top.get(i).millis / (float) totalMillis);
-            paint.setColor(RANK_COLORS[i]);
-            canvas.drawRect(x, 0, x + w, heightPx, paint);
-            x += w;
-            accounted += top.get(i).millis;
-        }
-        if (accounted < totalMillis) {
-            paint.setColor(RANK_COLORS[3]);
-            canvas.drawRect(x, 0, widthPx, heightPx, paint);
-        }
-        canvas.restore();
-        // Re-round the ends by clearing corners is overkill at 7dp; the track
-        // shows through only where segments are absent.
-        return bmp;
-    }
 }

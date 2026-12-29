@@ -9,6 +9,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -19,6 +20,7 @@ public class MainActivity extends Activity {
     private TextView total;
     private TextView topApps;
     private Button grant;
+    private ImageView preview;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,8 +49,16 @@ public class MainActivity extends Activity {
         grant.setOnClickListener(v ->
                 startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
 
+        preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int size = Math.min(getResources().getDisplayMetrics().widthPixels - dp(56), dp(340));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.topMargin = dp(28);
+        preview.setLayoutParams(lp);
+
         root.addView(title);
         root.addView(sub);
+        root.addView(preview);
         root.addView(total);
         root.addView(today);
         root.addView(topApps);
@@ -61,6 +71,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         UsageData data = UsageData.load(this);
+        preview.setImageBitmap(WidgetRender.render(data));
         total.setText(UsageData.fmt(data.totalMillis));
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < data.top.size(); i++) {
