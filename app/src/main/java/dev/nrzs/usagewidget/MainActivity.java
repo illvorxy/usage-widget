@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
             grant.setText("Grant usage access");
             grant.setAllCaps(false);
             grant.setOnClickListener(v ->
-                    startActivity(new Intent(Prefs.ACTION_USAGE_ACCESS_SETTINGS)));
+                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
             content.addView(grant);
             UsageWidgetProvider.refreshAll(this);
             return;

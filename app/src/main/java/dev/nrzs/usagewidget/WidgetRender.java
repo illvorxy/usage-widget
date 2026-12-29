@@ -181,13 +181,13 @@ public final class WidgetRender {
         }
 
         if (hourly != null) {
-            drawBars(c, S, hourly, left, right, top, bottom);
+            drawBars(c, S, hourly, left, right, top, bottom, colors);
         }
     }
 
     private static void drawBars(Canvas c, int S,
             long[][] hourly, float left, float right,
-            float top, float bottom) {
+            float top, float bottom, int[] colors) {
         float slot = (right - left) / 24f;
         float barW = slot * 0.80f;
         float chartH = bottom - top;
